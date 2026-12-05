@@ -21,6 +21,32 @@ is confirmed that it's received"). Rule: MANTRA_MANIFEST modules/session-ack.md.
   git plumbing like session_reply.sh (`CCMSG_GIT_DIR=<hub clone>`). The Mac's `ccmsg wait/status` also read that file.
 - Mailbox down: receipts are spooled in ~/.cache/ccmsg/spool.jsonl and sent at the next ccmsg call or hook.
 
+## Two ways, always (5.12.2026)
+
+Marko, 5.12.2026: "the session on my computer is not able to reply back ... fix the system so it can communicate two ways
+always." What was found, with the evidence, is in LESSONS.md (5.12.2026). What ccmsg does about it:
+
+- **The block carries a real reply address and the ways back.** Footer: `reply-to name="<exact ListAgents name>"
+  session=<session_01…> kind=computer|cloud`, then "how to answer": (1) SendMessage to the session whose name starts with
+  the short name (the bracket topic changes), (2) `ccmsg reply <id> "<answer>"`, with the one-line install for a session
+  that has no ccmsg, (3) the last paragraph `REPLY TO <id>:`. The header line is unchanged, so old hooks still read it.
+- **`ccmsg reply <id> "answer"`**: the whole answer (20 000 characters) goes back with DONE. Tailscale: a mailbox message
+  `[re <id>]` to the asker + the receipt. No Tailscale (cloud): one commit on the hub, `ACKS/<id>.log` +
+  `ACKS/<id>.reply.md` (`CCMSG_GIT_DIR=<hub clone>`). Neither: exit 4, `REPLY NOT SENT`, said to the user.
+- **The Stop hook sends the whole answer**, not only its first line: a receiver with the hooks answers by itself even when
+  its Claude never calls SendMessage. `ccmsg wait <id> --state done` and `ccmsg status <id>` print `ANSWER to <id>:`.
+- **UserPromptSubmit hook, receiver:** a message with only `from-session="session_01…"` (a cloud session wrote through the
+  Remote MCP `send_message`; this CLI has no such tool) gets the order of answering put into the turn's context:
+  ListAgents by NAME → SendMessage; else `session_reply.sh`; always `REPLY TO`. **Sender:** receipts and answers that came
+  by git are read from the already fetched `origin/main` and told at the next turn; a detached `git fetch` of the hub runs
+  at most every 2 minutes, and only while this session has an open message. Nothing runs when no session is running.
+- **PostToolUse hook on SendMessage** reads the tool result and says at once what it means: `No agent named` (stale name:
+  ListAgents again), a cloud target (one-way: wait for `ccmsg reply`), `offline` (queued until that machine reconnects).
+- `ccmsg whoami`: exact name, session id, kind; warns when the session has no Remote Control bridge (then a message to
+  another machine carries no reply address at all).
+
+Server-side limits no local change removes: LESSONS.md 5.12.2026.
+
 ## Files
 
 - `ccmsg.py`: the CLI and the three hooks (`ccmsg hook prompt|stop|posttool`), stdlib only, never fails a turn
@@ -44,7 +70,15 @@ is confirmed that it's received"). Rule: MANTRA_MANIFEST modules/session-ack.md.
 - That UserPromptSubmit fires for an incoming cross-session message (2.1.323/2.1.325) was read from the transcripts:
   every `<cross-session-message …>` user turn has its UserPromptSubmit hook attachment.
 
+- 5.12.2026: all of "Two ways, always" on a throwaway mailbox (127.0.0.1) and dummy hub repos: send → READ → Stop hook →
+  `ANSWER` with both lines; cloud reply by git → `wait` and `status` print it; no hub clone → `REPLY NOT SENT` exit 4;
+  timeout → NOT RECEIVED exit 4; the three PostToolUse hints. Live: the installed PostToolUse hook answered a real failed
+  SendMessage ("No agent named") with its hint in the same turn.
+
 ## Open
+
+- 5.12.2026: not yet watched live: a real cloud session running `ccmsg reply` (needs a hub clone it may push to), and a
+  Mac↔Mac round trip with the new Stop hook (only dummy runs; a worker cannot message its own session).
 
 - The first live SendMessage between two interactive sessions with the hooks is still to be watched end to end.
 - A cloud session needs the hooks in its repo's `.claude/settings.json` (or a manual `ccmsg ack`), and a hub clone for the git route.
